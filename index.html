@@ -1,0 +1,443 @@
+
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Platforma Wierzytelności – Ant-style offline prototype</title>
+<style>
+  :root{
+    --bg:#f5f7fa;
+    --card:#ffffff;
+    --line:#f0f0f0;
+    --text:#262626;
+    --muted:#8c8c8c;
+    --nav:#001529;
+    --nav-hover:#1677ff;
+    --blue:#1677ff;
+    --blue-soft:#e6f4ff;
+    --green:#52c41a;
+    --orange:#fa8c16;
+    --red:#ff4d4f;
+    --shadow:0 1px 2px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.04);
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+  .app{display:flex;min-height:100vh}
+  .sidebar{width:250px;background:var(--nav);color:#fff;position:fixed;left:0;top:0;bottom:0;padding:14px 10px;overflow:auto}
+  .logo{padding:12px 14px 20px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:12px}
+  .logo h1{font-size:18px;margin:0 0 4px}
+  .logo p{font-size:12px;color:#91caff;margin:0}
+  .menu-group{font-size:11px;text-transform:uppercase;color:#91caff;padding:12px 12px 6px}
+  .nav-btn{
+    width:100%;text-align:left;border:none;background:transparent;color:rgba(255,255,255,.85);
+    padding:11px 14px;border-radius:10px;cursor:pointer;font-size:14px;margin:2px 0
+  }
+  .nav-btn:hover,.nav-btn.active{background:var(--nav-hover);color:#fff}
+  .main{margin-left:250px;flex:1}
+  .topbar{
+    position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center;padding:16px 24px
+  }
+  .topbar h2{margin:0;font-size:22px;font-weight:600}
+  .topbar p{margin:4px 0 0;color:var(--muted);font-size:13px}
+  .top-right{display:flex;gap:12px;align-items:center}
+  .search{background:#fff;border:1px solid #d9d9d9;border-radius:10px;padding:10px 12px;min-width:320px;color:#999}
+  .user{background:var(--blue-soft);color:var(--blue);padding:10px 14px;border-radius:999px;font-size:13px;font-weight:600}
+  .wrap{padding:24px}
+  .grid{display:grid;gap:16px}
+  .grid-4{grid-template-columns:repeat(4,1fr)}
+  .grid-3{grid-template-columns:repeat(3,1fr)}
+  .grid-2{grid-template-columns:1.2fr .8fr}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .card-head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  .card-head h3{margin:0;font-size:16px;font-weight:600}
+  .card-body{padding:18px}
+  .stat-value{font-size:32px;font-weight:700;line-height:1.1}
+  .muted{color:var(--muted)}
+  .tag{display:inline-block;font-size:12px;border-radius:999px;padding:4px 10px;background:#f5f5f5;color:#595959}
+  .tag.blue{background:var(--blue-soft);color:var(--blue)}
+  .tag.green{background:#f6ffed;color:#389e0d}
+  .tag.orange{background:#fff7e6;color:#d46b08}
+  .tag.red{background:#fff1f0;color:#cf1322}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{text-align:left;color:var(--muted);background:#fafafa;font-weight:600}
+  tr:hover td{background:#fcfcfc}
+  .section{display:none}
+  .section.active{display:block}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .tab-btn{border:1px solid #d9d9d9;background:#fff;padding:9px 14px;border-radius:10px;cursor:pointer}
+  .tab-btn.active{border-color:#91caff;background:var(--blue-soft);color:var(--blue);font-weight:600}
+  .subsection{display:none}
+  .subsection.active{display:block}
+  .info-list{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  .info-item{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+  .timeline{display:flex;flex-direction:column;gap:10px}
+  .timeline .item{padding:10px 12px;border-left:3px solid var(--blue);background:#fafcff;border-radius:8px}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .step{padding:14px;border:1px dashed #bfbfbf;border-radius:12px;background:#fff}
+  .list{margin:0;padding-left:18px}
+  .spacer{height:16px}
+  @media (max-width:1200px){
+    .grid-4,.grid-3,.grid-2,.steps,.info-list{grid-template-columns:1fr}
+    .search{min-width:180px}
+  }
+</style>
+<script>
+  function showSection(id){
+    document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    document.querySelector('[data-target="'+id+'"]').classList.add('active');
+  }
+  function showSub(rootId, tabId){
+    const root = document.getElementById(rootId);
+    root.querySelectorAll('.subsection').forEach(s=>s.classList.remove('active'));
+    root.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    root.querySelector('#'+tabId).classList.add('active');
+    root.querySelector('[data-sub="'+tabId+'"]').classList.add('active');
+  }
+  window.onload=function(){
+    showSection('dashboard');
+    showSub('cases','case-card');
+    showSub('teams','zoi');
+    showSub('properties','property-card');
+  }
+</script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="logo">
+      <h1>Platforma Wierzytelności</h1>
+      <p>offline prototype • styl docelowy</p>
+    </div>
+
+    <div class="menu-group">Główne</div>
+    <button class="nav-btn" data-target="dashboard" onclick="showSection('dashboard')">Dashboard</button>
+    <button class="nav-btn" data-target="cases" onclick="showSection('cases')">Sprawy</button>
+    <button class="nav-btn" data-target="properties" onclick="showSection('properties')">Nieruchomości / KW</button>
+    <button class="nav-btn" data-target="documents" onclick="showSection('documents')">Dokumenty</button>
+    <button class="nav-btn" data-target="tasks" onclick="showSection('tasks')">Zadania i terminy</button>
+    <button class="nav-btn" data-target="teams" onclick="showSection('teams')">Workspaces zespołów</button>
+
+    <div class="menu-group">Specjalistyczne</div>
+    <button class="nav-btn" data-target="sales" onclick="showSection('sales')">Sprzedaż</button>
+    <button class="nav-btn" data-target="assets" onclick="showSection('assets')">Aktywa</button>
+    <button class="nav-btn" data-target="robots" onclick="showSection('robots')">Roboty</button>
+    <button class="nav-btn" data-target="flow" onclick="showSection('flow')">Przepływ sprawy</button>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div>
+        <h2>Nowa platforma operacyjna</h2>
+        <p>Prototyp w stylu docelowego panelu aplikacji klasy enterprise</p>
+      </div>
+      <div class="top-right">
+        <div class="search">Szukaj po umowie, DŁUM, KW, adresie...</div>
+        <div class="user">Jarosław • Dyrektor</div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <section id="dashboard" class="section">
+        <div class="grid grid-4">
+          <div class="card"><div class="card-body"><div class="muted">Aktywne sprawy</div><div class="stat-value">12 480</div><div class="muted">cały pion</div></div></div>
+          <div class="card"><div class="card-body"><div class="muted">Nowe dokumenty</div><div class="stat-value">286</div><div class="muted">wpłynęły dziś</div></div></div>
+          <div class="card"><div class="card-body"><div class="muted">Roboty aktywne</div><div class="stat-value">17</div><div class="muted">3 w testach</div></div></div>
+          <div class="card"><div class="card-body"><div class="muted">Sprawy po terminie</div><div class="stat-value">43</div><div class="muted">wymagają działania</div></div></div>
+        </div>
+
+        <div class="spacer"></div>
+
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="card-head"><h3>Priorytety dnia</h3><span class="tag blue">cross-team</span></div>
+            <div class="card-body">
+              <table>
+                <tr><th>Sprawa / obiekt</th><th>Powód</th><th>Zespół</th><th>Termin</th></tr>
+                <tr><td>UM/2024/001245</td><td>Plan podziału do analizy</td><td>ZOI</td><td>dziś</td></tr>
+                <tr><td>UM/2025/002881</td><td>Wniosek HP do przygotowania</td><td>ZAiUZ</td><td>jutro</td></tr>
+                <tr><td>N-001 / GD1G/00012345/8</td><td>Operat do weryfikacji</td><td>ZWN</td><td>2 dni</td></tr>
+                <tr><td>UM/2023/004222</td><td>Sprawa spadkowa – nowy dokument</td><td>Sądowy</td><td>dziś</td></tr>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Alerty i wyjątki</h3><span class="tag orange">operacyjne</span></div>
+            <div class="card-body">
+              <p><span class="tag red">18 wyjątków robotów</span> <span class="tag orange">71 spraw z terminem &lt; 3 dni</span> <span class="tag green">96 auto-wycen gotowych</span></p>
+              <div class="timeline">
+                <div class="item">ZOM: 450 nowych dokumentów do rozdzielenia</div>
+                <div class="item">ZOI: 9 spraw z ofertą zakupu nieruchomości</div>
+                <div class="item">ZWN: 21 operatów do weryfikacji</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="cases" class="section">
+        <div class="tabs">
+          <button class="tab-btn" data-sub="case-list" onclick="showSub('cases','case-list')">Lista spraw</button>
+          <button class="tab-btn" data-sub="case-card" onclick="showSub('cases','case-card')">Karta sprawy</button>
+          <button class="tab-btn" data-sub="case-portfolio" onclick="showSub('cases','case-portfolio')">Portfel eksperta</button>
+        </div>
+
+        <div id="case-list" class="subsection">
+          <div class="card">
+            <div class="card-head"><h3>Sprawy / umowy</h3><span class="tag">widok ogólny</span></div>
+            <div class="card-body">
+              <table>
+                <tr><th>Umowa</th><th>DŁUM</th><th>Zadłużenie</th><th>Nieruchomość</th><th>Etap</th><th>Podetap</th><th>Zespół</th><th>Termin</th></tr>
+                <tr><td>UM/2024/001245</td><td>DŁUM-88231 / Jan Kowalski</td><td>850 000 zł</td><td>Dom, Gdańsk</td><td>Egzekucja</td><td>Opis i oszacowanie</td><td>ZOI</td><td>21.03.2026</td></tr>
+                <tr><td>UM/2023/006712</td><td>DŁUM-19211 / Firma ABC</td><td>1 240 000 zł</td><td>Lokal, Gdynia</td><td>Sprzedaż</td><td>Negocjacje oferty</td><td>ZOI</td><td>18.03.2026</td></tr>
+                <tr><td>UM/2025/002881</td><td>DŁUM-55120 / Anna Nowak</td><td>420 000 zł</td><td>Mieszkanie, Sopot</td><td>Zabezpieczenia</td><td>Do wpisu HP</td><td>ZAiUZ</td><td>17.03.2026</td></tr>
+                <tr><td>UM/2022/009921</td><td>DŁUM-71771 / Piotr Zieliński</td><td>330 000 zł</td><td>Brak zabezpieczenia</td><td>Polubowna</td><td>Pismo masowe</td><td>ZOM</td><td>16.03.2026</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="case-card" class="subsection">
+          <div class="grid grid-3">
+            <div class="card"><div class="card-body"><div class="muted">Umowa</div><div class="stat-value" style="font-size:24px">UM/2024/001245</div><div class="muted">ZOI • ekspert: A. Kowalski</div></div></div>
+            <div class="card"><div class="card-body"><div class="muted">Etap</div><div class="stat-value" style="font-size:24px">Egzekucja</div><div class="muted">Opis i oszacowanie</div></div></div>
+            <div class="card"><div class="card-body"><div class="muted">Najbliższy termin</div><div class="stat-value" style="font-size:24px">21.03</div><div class="muted">Plan podziału / analiza</div></div></div>
+          </div>
+
+          <div class="spacer"></div>
+
+          <div class="card">
+            <div class="card-head"><h3>Karta sprawy</h3><span class="tag blue">najważniejszy ekran</span></div>
+            <div class="card-body">
+              <div class="tabs" style="margin-top:0">
+                <button class="tab-btn active">Dane</button>
+                <button class="tab-btn">DŁUM</button>
+                <button class="tab-btn">Zadłużenie</button>
+                <button class="tab-btn">Nieruchomości</button>
+                <button class="tab-btn">Procesy</button>
+                <button class="tab-btn">Dokumenty</button>
+                <button class="tab-btn">Aktywności</button>
+                <button class="tab-btn">Zadania</button>
+              </div>
+              <div class="grid grid-2">
+                <div>
+                  <div class="info-list">
+                    <div class="info-item"><b>Produkt</b><br>kredyt hipoteczny</div>
+                    <div class="info-item"><b>Status ogólny</b><br>aktywny</div>
+                    <div class="info-item"><b>Zadłużenie</b><br>850 000 zł</div>
+                    <div class="info-item"><b>Przedawnienie</b><br>nie</div>
+                    <div class="info-item"><b>Nieruchomości</b><br>2 KW / 1 całość</div>
+                    <div class="info-item"><b>HP</b><br>ustanowiona</div>
+                  </div>
+                </div>
+                <div>
+                  <div class="timeline">
+                    <div class="item">12.03 – wpłynęło postanowienie komornika</div>
+                    <div class="item">11.03 – zapisano wynik operatu</div>
+                    <div class="item">10.03 – przekazanie sprawy do ZOI</div>
+                    <div class="item">09.03 – decyzja ZWN: HP = TAK</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="case-portfolio" class="subsection">
+          <div class="grid grid-4">
+            <div class="card"><div class="card-body"><div class="muted">Mój portfel</div><div class="stat-value">328</div></div></div>
+            <div class="card"><div class="card-body"><div class="muted">Egzekucje</div><div class="stat-value">71</div></div></div>
+            <div class="card"><div class="card-body"><div class="muted">Negocjacje</div><div class="stat-value">23</div></div></div>
+            <div class="card"><div class="card-body"><div class="muted">Sprzedaż</div><div class="stat-value">12</div></div></div>
+          </div>
+          <div class="spacer"></div>
+          <div class="card"><div class="card-body">Tu ekspert ZOI lub Sądowy zarządza własnym portfelem kilkuset spraw, filtruje po etapach, podetapach, terminach i potencjale odzysku.</div></div>
+        </div>
+      </section>
+
+      <section id="properties" class="section">
+        <div class="tabs">
+          <button class="tab-btn" data-sub="property-card" onclick="showSub('properties','property-card')">Karta nieruchomości</button>
+          <button class="tab-btn" data-sub="property-list" onclick="showSub('properties','property-list')">Lista nieruchomości</button>
+          <button class="tab-btn" data-sub="property-groups" onclick="showSub('properties','property-groups')">Grupy KW</button>
+        </div>
+
+        <div id="property-card" class="subsection">
+          <div class="grid grid-2">
+            <div class="card">
+              <div class="card-head"><h3>Karta nieruchomości</h3><span class="tag blue">obiekt główny ZWN</span></div>
+              <div class="card-body">
+                <div class="info-list">
+                  <div class="info-item"><b>KW</b><br>GD1G/00012345/8</div>
+                  <div class="info-item"><b>Typ</b><br>Dom</div>
+                  <div class="info-item"><b>Adres</b><br>Gdańsk, ul. Jaśminowa 10</div>
+                  <div class="info-item"><b>Wartość</b><br>1 200 000 zł</div>
+                  <div class="info-item"><b>Segment</b><br>Wysoki</div>
+                  <div class="info-item"><b>HP</b><br>TAK</div>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Powiązania i rekomendacja</h3><span class="tag green">analiza</span></div>
+              <div class="card-body">
+                <ul class="list">
+                  <li>Powiązane umowy: 2</li>
+                  <li>Łączne zadłużenie: 980 000 zł</li>
+                  <li>Decyzja HP: TAK</li>
+                  <li>Analiza przejęcia: do rozważenia</li>
+                  <li>Operat: weryfikacja</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="property-list" class="subsection">
+          <div class="card">
+            <div class="card-head"><h3>Nieruchomości / KW</h3><span class="tag">widok listy</span></div>
+            <div class="card-body">
+              <table>
+                <tr><th>KW</th><th>Adres</th><th>Typ</th><th>Wartość</th><th>Segment</th><th>HP</th><th>Powiązane sprawy</th></tr>
+                <tr><td>GD1G/00012345/8</td><td>Gdańsk</td><td>Dom</td><td>1 200 000 zł</td><td>Wysoki</td><td>TAK</td><td>2</td></tr>
+                <tr><td>GD1Y/00077891/2</td><td>Gdynia</td><td>Lokal użytkowy</td><td>650 000 zł</td><td>Średni</td><td>NIE</td><td>1</td></tr>
+                <tr><td>GD2M/00099221/3</td><td>Sopot</td><td>Mieszkanie</td><td>520 000 zł</td><td>Średni</td><td>TAK</td><td>1</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="property-groups" class="subsection">
+          <div class="card">
+            <div class="card-head"><h3>Grupy KW / całość gospodarcza</h3><span class="tag orange">wycena grupowa</span></div>
+            <div class="card-body">
+              <table>
+                <tr><th>Grupa</th><th>Opis</th><th>Liczba KW</th><th>Wartość łączna</th><th>Status</th></tr>
+                <tr><td>GR-001</td><td>Obiekt użytkowy – 3 KW tworzą 1 całość</td><td>3</td><td>2 100 000 zł</td><td>Aktywna analiza</td></tr>
+                <tr><td>GR-002</td><td>Zespół działek inwestycyjnych</td><td>2</td><td>1 480 000 zł</td><td>Wycena zakończona</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="documents" class="section">
+        <div class="card">
+          <div class="card-head"><h3>Dokumenty przychodzące</h3><span class="tag blue">legacy → app</span></div>
+          <div class="card-body">
+            <table>
+              <tr><th>Dokument</th><th>Typ</th><th>Powiązanie</th><th>Status</th><th>Termin</th></tr>
+              <tr><td>DOC-8821</td><td>Postanowienie komornika</td><td>UM/2024/001245</td><td>Nowy</td><td>16.03.2026</td></tr>
+              <tr><td>DOC-8822</td><td>Operat szacunkowy</td><td>N-001</td><td>Do weryfikacji</td><td>18.03.2026</td></tr>
+              <tr><td>DOC-8823</td><td>Pismo polubowne</td><td>UM/2022/009921</td><td>Do wysyłki</td><td>15.03.2026</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tasks" class="section">
+        <div class="card">
+          <div class="card-head"><h3>Zadania i terminy</h3><span class="tag">workflow</span></div>
+          <div class="card-body">
+            <table>
+              <tr><th>Zadanie</th><th>Sprawa</th><th>Zespół</th><th>Priorytet</th><th>Termin</th></tr>
+              <tr><td>Sprawdź plan podziału</td><td>UM/2024/001245</td><td>ZOI</td><td><span class="tag red">Wysoki</span></td><td>dziś</td></tr>
+              <tr><td>Zweryfikuj operat</td><td>N-001</td><td>ZWN</td><td><span class="tag orange">Średni</span></td><td>jutro</td></tr>
+              <tr><td>Wygeneruj pakiet pism</td><td>batch</td><td>ZOM</td><td><span class="tag red">Wysoki</span></td><td>dziś</td></tr>
+              <tr><td>Przygotuj wniosek HP</td><td>UM/2025/002881</td><td>ZAiUZ</td><td><span class="tag orange">Średni</span></td><td>2 dni</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="teams" class="section">
+        <div class="tabs">
+          <button class="tab-btn" data-sub="zoi" onclick="showSub('teams','zoi')">ZOI</button>
+          <button class="tab-btn" data-sub="zom" onclick="showSub('teams','zom')">ZOM</button>
+          <button class="tab-btn" data-sub="zwn" onclick="showSub('teams','zwn')">ZWN</button>
+          <button class="tab-btn" data-sub="zaiuz" onclick="showSub('teams','zaiuz')">ZAiUZ</button>
+          <button class="tab-btn" data-sub="court" onclick="showSub('teams','court')">Sądowy</button>
+        </div>
+
+        <div id="zoi" class="subsection">
+          <div class="card"><div class="card-head"><h3>ZOI – portfel eksperta</h3><span class="tag blue">kilkaset spraw</span></div><div class="card-body">Główny widok: portfel spraw, szczegółowe etapy egzekucji, terminy, dokumenty, sprzedaż i rekomendacje.</div></div>
+        </div>
+        <div id="zom" class="subsection">
+          <div class="card"><div class="card-head"><h3>ZOM – operator procesu</h3><span class="tag orange">masówka</span></div><div class="card-body">Główny widok: kolejki procesowe, batch processing, wyjątki robotów, dokumenty przychodzące, operacje masowe.</div></div>
+        </div>
+        <div id="zwn" class="subsection">
+          <div class="card"><div class="card-head"><h3>ZWN – wyceny i aktywa</h3><span class="tag green">analityczne</span></div><div class="card-body">Główny widok: nieruchomość / KW, wycena jednostkowa i grupowa, rekomendacja HP, operaty, aktywa przejęte.</div></div>
+        </div>
+        <div id="zaiuz" class="subsection">
+          <div class="card"><div class="card-head"><h3>ZAiUZ – zabezpieczenia</h3><span class="tag">wysoka automatyzacja</span></div><div class="card-body">Główny widok: procesy formalne – wpis HP, dalszy tytuł, rozdzielność majątkowa, egzekucja bez hipoteki.</div></div>
+        </div>
+        <div id="court" class="subsection">
+          <div class="card"><div class="card-head"><h3>Sądowy – portfel + zlecenia</h3><span class="tag blue">hybryda</span></div><div class="card-body">Główny widok: własne sprawy oraz zlecenia na pozwy, spadki i upadłości, także z auto-routingu.</div></div>
+        </div>
+      </section>
+
+      <section id="sales" class="section">
+        <div class="card">
+          <div class="card-head"><h3>Sprzedaż aktywów / wsparcie licytacji</h3><span class="tag blue">centralnie</span></div>
+          <div class="card-body">
+            <table>
+              <tr><th>Nieruchomość</th><th>Tryb</th><th>Cena</th><th>Status</th><th>Oferty</th></tr>
+              <tr><td>Dom, Gdańsk</td><td>Aktywo firmy</td><td>1 250 000 zł</td><td>Negocjacje</td><td>3</td></tr>
+              <tr><td>Lokal, Gdynia</td><td>Licytacja komornicza</td><td>690 000 zł</td><td>Ogłoszenie aktywne</td><td>1</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="assets" class="section">
+        <div class="card">
+          <div class="card-head"><h3>Aktywa przejęte</h3><span class="tag green">asset management</span></div>
+          <div class="card-body">
+            <table>
+              <tr><th>Aktywo</th><th>Status</th><th>Podatek</th><th>Ubezpieczenie</th><th>Przegląd</th><th>Budżet</th></tr>
+              <tr><td>Dom, Gdańsk</td><td>Utrzymanie + sprzedaż</td><td>12 400 zł</td><td>5 300 zł</td><td>10.04.2026</td><td>80 000 zł</td></tr>
+              <tr><td>Lokal, Gdynia</td><td>Gotowy do sprzedaży</td><td>6 100 zł</td><td>2 900 zł</td><td>03.05.2026</td><td>35 000 zł</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="robots" class="section">
+        <div class="card">
+          <div class="card-head"><h3>Roboty i modele</h3><span class="tag orange">worker + automaty</span></div>
+          <div class="card-body">
+            <table>
+              <tr><th>Robot</th><th>Obszar</th><th>Status</th><th>Ostatnie uruchomienie</th></tr>
+              <tr><td>Weryfikacja KW</td><td>ZWN</td><td>Aktywny</td><td>dzisiaj 08:40</td></tr>
+              <tr><td>Auto wycena mieszkań</td><td>ZWN</td><td>Aktywny</td><td>dzisiaj 09:10</td></tr>
+              <tr><td>Model odzysków</td><td>ZWN / portfele</td><td>Testy</td><td>wczoraj 18:20</td></tr>
+              <tr><td>Generator wniosków HP</td><td>ZAiUZ</td><td>Planowany</td><td>—</td></tr>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="flow" class="section">
+        <div class="card">
+          <div class="card-head"><h3>Przepływ sprawy przez system</h3><span class="tag blue">end-to-end</span></div>
+          <div class="card-body">
+            <div class="steps">
+              <div class="step"><b>1. Legacy</b><br>Wierzytelność, dokumenty, etap ogólny i czynności innych zespołów trafiają do nowej apki.</div>
+              <div class="step"><b>2. ZWN</b><br>Weryfikacja KW, wycena, operaty, rekomendacja HP i analiza przejęcia.</div>
+              <div class="step"><b>3. ZAiUZ</b><br>Wpis HP, dalszy tytuł, formalne zabezpieczenia i egzekucja bez hipoteki.</div>
+              <div class="step"><b>4. ZOI / ZOM</b><br>Obsługa indywidualna lub masowa, egzekucja, polubowna, dokumenty i terminy.</div>
+              <div class="step"><b>5. Sądowy</b><br>Pozwy, spadki, upadłości – z portfela lub ze zleceń / auto-routingu.</div>
+              <div class="step"><b>6. Sprzedaż / aktywa</b><br>Sprzedaż nieruchomości, wsparcie licytacji, zarządzanie aktywami przejętymi.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</body>
+</html>
